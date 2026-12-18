@@ -69,6 +69,19 @@ not theme-specific. Three admin specs import from both, which is the point: an
 admin spec that proves a save reached a shopper is looking at a storefront
 page, and should read it the way the storefront specs do.
 
+## Checks on every change
+
+`npm run typecheck` and `npm run inventory -- --check` run in CI on every pull
+request, and take seconds. Playwright strips types without checking them, so
+the first is the only thing that fails on a type error.
+
+`tests.txt` lists every test as Playwright collects it: project, file, describe
+block and title, tags included, line numbers left out. CI fails when it no
+longer matches the specs. A change that adds, drops, renames or re-tags a test
+has to update it with `npm run inventory`, so the change shows up in review as a
+line in `tests.txt`, and a refactor that quietly loses a test cannot pass as one
+that changed nothing.
+
 ## Running it against a store
 
 ```bash

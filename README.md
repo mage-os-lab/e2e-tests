@@ -1,4 +1,4 @@
-# Browser tests
+# Mage-OS end-to-end tests
 
 A small Playwright suite that proves a Mage-OS release is **being served**,
 **can take an order** and **can be administered** -- installed, reachable over
@@ -7,9 +7,27 @@ a category listing to a persisted order, and able to let an administrator sign
 in, work a grid and create the catalog and customer records a store is
 made of.
 
-It is the canary for [`warden/setup-environment`](../../../../warden/setup-environment):
-`.github/workflows/_internal-e2e.yaml` stands a store up with that action on
-every change to it and runs this suite against the result.
+The suite holds no workflow of its own. The reusable workflow
+[`e2e.yaml` in mage-os/github-actions](https://github.com/mage-os/github-actions/blob/main/.github/workflows/e2e.yaml)
+stands a store up in Warden, checks this repository out and runs the suite
+against it. A caller points it here:
+
+```yaml
+uses: mage-os/github-actions/.github/workflows/e2e.yaml@main
+with:
+  suite_repository: mage-os-lab/e2e-tests
+  suite_ref: v0.1.0                          # a tag, never a branch
+  test_directory: .
+  fixture_profile: fixtures/mageos-e2e.xml
+```
+
+A release gate pins `suite_ref` to a **tag**. A branch would let any later
+merge here change what a past release was gated on; with a tag, moving a gate
+to a newer suite is a deliberate one-line change in the caller.
+
+This repository lives in mage-os-lab while the suite takes shape, and moves to
+mage-os once it is the release gate's MVP. GitHub's transfer redirect keeps
+`mage-os-lab/e2e-tests` working for callers that have not updated yet.
 
 | Spec | Needs fixtures | Asserts |
 | --- | --- | --- |
@@ -711,7 +729,7 @@ The grid specs fail at `adminGrid().ready()` -- "waiting for
 That is the body-class assertions doing their job, and it is also what every
 admin spec here would do against a store configured the way stores ship.
 
-So `.github/workflows/e2e.yaml` sets the value to `0` itself, in a step that
+So `e2e.yaml` in mage-os/github-actions sets the value to `0` itself, in a step that
 explains it, and this is the gap that buys. `admin/menu-navigation.spec.ts`
 exists so the gap is not total: it reads `Catalog > Products` out of the menu
 Magento rendered and follows that, which works with the setting either way. It
@@ -934,7 +952,7 @@ failed-request check can see, and which only a body-class or URL assertion
 catches.
 
 Every admin spec here except `admin/menu-navigation.spec.ts` navigates by bare
-route, so `.github/workflows/e2e.yaml` sets this to `0` itself, in a step that
+route, so `e2e.yaml` in mage-os/github-actions sets this to `0` itself, in a step that
 says why. That is a real gap between the gate and a stock store, and the way to
 close it is to navigate the admin by the links the admin renders -- which is
 what that one spec exists to prove is possible.

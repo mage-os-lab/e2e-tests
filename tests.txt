@@ -1,0 +1,24 @@
+admin › admin/coupon.spec.ts › Coupons › @admin a coupon made through the API discounts the cart and ships it free
+admin › admin/create-category.spec.ts › Creating a category in the admin › @admin creates a category and the storefront lists it
+admin › admin/create-customer.spec.ts › Creating a customer in the admin › @admin creates a customer the storefront knows about
+admin › admin/create-order.spec.ts › Creating an order in the admin › @admin takes an order from placed to refunded
+admin › admin/create-product.spec.ts › Creating a product in the admin › @admin creates a simple product and sells it
+admin › admin/login.spec.ts › Admin sign-in › @admin accepts the account the install created
+admin › admin/login.spec.ts › Admin sign-in › @admin refuses a credential that is not an account
+admin › admin/login.spec.ts › Admin sign-in › @admin serves the sign-in form under the admin frontname
+admin › admin/menu-navigation.spec.ts › Admin menu navigation › @admin reaches the product grid through the links the admin renders
+admin › admin/product-grid.spec.ts › Admin product grid › @admin filters the product grid by sku
+admin › admin/product-grid.spec.ts › Admin product grid › @admin renders the product grid
+admin-session › admin/session.setup.ts › an admin session can be established and saved
+storefront › storefront/category-browsing.spec.ts › Category browsing › narrows a category with the price filter and widens it again
+storefront › storefront/category-browsing.spec.ts › Category browsing › pages through a category without repeating a product
+storefront › storefront/category-browsing.spec.ts › Category browsing › serves categories and products at their search-friendly urls
+storefront › storefront/category-browsing.spec.ts › Category browsing › sorts a category by name both ways
+storefront › storefront/customer-account.spec.ts › Storefront customer account › creates an account and signs back into it
+storefront › storefront/customer-account.spec.ts › Storefront customer account › refuses a credential that is not an account
+storefront › storefront/customer-checkout.spec.ts › Signed-in checkout › places an order on a saved address and keeps it in the account
+storefront › storefront/guest-checkout.spec.ts › Guest checkout › places an order as a guest
+storefront › storefront/hello-magento.spec.ts › Storefront smoke test › serves the Luma homepage with its static content deployed
+storefront › storefront/product-page.spec.ts › Product page › adds a product to the cart from its own page
+storefront › storefront/search.spec.ts › Storefront search › finds a product by the sku the catalogue gave it
+storefront › storefront/search.spec.ts › Storefront search › returns no results for a term the catalogue does not contain

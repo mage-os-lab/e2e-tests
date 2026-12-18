@@ -1,0 +1,52 @@
+name: Checks
+
+# The checks that need no store: the suite compiles, every spec loads, and the
+# list of tests matches the committed tests.txt. They take seconds, so they run
+# on every change.
+#
+# The browser run itself -- install Mage-OS, serve it, run the suite -- is the
+# reusable workflow mage-os/github-actions/.github/workflows/e2e.yaml. It joins
+# this file as a second job once that workflow is on mage-os/github-actions'
+# main branch (mage-os/github-actions#396). Until then it cannot be called from
+# here: this organisation allows actions and reusable workflows from mage-os/*
+# only, and the copy under review lives on a fork.
+
+on:
+  pull_request:
+  push:
+    branches:
+    - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: "typecheck and test inventory"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: npm
+
+    - run: npm ci
+
+    # Playwright strips types without checking them, so a type error never
+    # fails a test run. It fails here.
+    - name: Typecheck
+      run: npm run typecheck
+
+    # Also proves every spec file loads: --list imports each one, so a syntax
+    # error or a broken import fails this step before any store is involved.
+    - name: Check tests.txt against the specs
+      run: npm run inventory -- --check

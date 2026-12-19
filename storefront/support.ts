@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { type Address, customerPassword, shopperAddress } from '../data';
 import { luma } from './luma';
 
 /**
@@ -147,58 +148,19 @@ export async function asShopper(page: Page): Promise<void> {
 }
 
 /**
- * The password every spec here registers with.
- *
- * Magento wants 8 characters and 3 of the 4 character classes
- * (customer/password/minimum_password_length,
- * required_character_classes_number, both read from the shipped config). This
- * one has all four, so a store that tightened the policy by one notch still
- * accepts it.
- */
-export const customerPassword = 'Mage0s-E2E-pass1';
-
-/** A shopper nothing else in the store has seen, name and address apart. */
-export function newShopper() {
-    const stamp = Date.now();
-
-    return {
-        firstName: 'Mage-OS',
-        lastName: `Shopper ${stamp}`,
-        email: `mageos-e2e-shopper-${stamp}@example.test`,
-    };
-}
-
-/**
- * One postal address, shared by every spec that needs one.
- *
- * Texas and the US because the store installs en_US with the US as its single
- * allowed country; overridable because a gate run against a store configured
- * for somewhere else should be a matter of two variables, not a patch.
- */
-export const shopperAddress = {
-    street: '1 Open Source Way',
-    city: 'Austin',
-    regionId: process.env.E2E_REGION_ID ?? '57', // Texas
-    region: 'Texas',
-    postcode: '78701',
-    telephone: '5125550123',
-    countryId: process.env.E2E_COUNTRY_ID ?? 'US',
-};
-
-/**
- * Fills an address form -- checkout's or the account's -- with the address
- * above.
+ * Fills an address form -- checkout's or the account's -- with the suite's
+ * address from data.ts, or the one given.
  *
  * Deliberately not the name fields. Checkout wants them typed and the account
  * form arrives with them already filled from the customer entity, and that
  * prefill is worth asserting rather than overwriting. So the caller owns the
  * name and this owns the address.
  */
-export async function fillAddressFields(form: Locator): Promise<void> {
+export async function fillAddressFields(form: Locator, address: Address = shopperAddress): Promise<void> {
     // The country select repopulates the region field, so it goes first.
-    await form.locator('select[name="country_id"]').selectOption(shopperAddress.countryId);
-    await form.locator('input[name="street[0]"]').fill(shopperAddress.street);
-    await form.locator('input[name="city"]').fill(shopperAddress.city);
+    await form.locator('select[name="country_id"]').selectOption(address.countryId);
+    await form.locator('input[name="street[0]"]').fill(address.street);
+    await form.locator('input[name="city"]').fill(address.city);
 
     // Magento renders either a region select or a free-text input depending on
     // the country. Both are in the account form's markup with one hidden, so
@@ -206,13 +168,13 @@ export async function fillAddressFields(form: Locator): Promise<void> {
     // is.
     const regionSelect = form.locator('select[name="region_id"]');
     if (await regionSelect.isVisible()) {
-        await regionSelect.selectOption(shopperAddress.regionId);
+        await regionSelect.selectOption(address.regionId);
     } else {
-        await form.locator('input[name="region"]').fill(shopperAddress.region);
+        await form.locator('input[name="region"]').fill(address.region);
     }
 
-    await form.locator('input[name="postcode"]').fill(shopperAddress.postcode);
-    await form.locator('input[name="telephone"]').fill(shopperAddress.telephone);
+    await form.locator('input[name="postcode"]').fill(address.postcode);
+    await form.locator('input[name="telephone"]').fill(address.telephone);
 }
 
 /**

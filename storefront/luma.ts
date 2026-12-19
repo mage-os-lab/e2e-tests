@@ -112,9 +112,16 @@ export const luma = {
     proceedToCheckout: 'button[data-role="proceed-to-checkout"]',
     checkoutEmail: '#customer-email',
     shippingForm: '#co-shipping-form',
+    // Relative to shippingForm. The name fields are checkout's own: the
+    // address fields below them are filled by support.ts's fillAddressFields,
+    // which the account's address book shares.
+    shippingFirstName: 'input[name="firstname"]',
+    shippingLastName: 'input[name="lastname"]',
     shippingMethod: 'input[value="flatrate_flatrate"]',
     nextButton: 'button[data-role="opc-continue"]',
     paymentSection: '#checkout-step-payment',
+    // Check / Money order's radio, by the method code it submits.
+    checkMoneyOrder: 'input[value="checkmo"]',
     placeOrder: '#checkout-payment-method-load button.action.checkout.primary',
     successPageTitle: '.page-title',
     successBlock: '.checkout-success',

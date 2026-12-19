@@ -51,11 +51,14 @@ Each area owns a directory, and the Playwright project of the same name
 matches it:
 
 ```
-fixtures.ts                 the page fixture both areas use
+fixtures.ts                 the page fixture every spec uses (fails on JS errors)
+data.ts                     test data: people, the address, the password
 admin/support.ts            admin helpers, selectors, the saved session
+admin/order-create.ts       the create-order form, the order page, its documents
 admin/*.spec.ts
 storefront/luma.ts          storefront selectors
-storefront/support.ts       storefront behaviour
+storefront/support.ts       storefront behaviour: options, form keys, addresses
+storefront/shop.ts          the buying path: catalog, product, cart, checkout
 storefront/*.spec.ts
 ```
 
@@ -68,6 +71,45 @@ address form, waiting for a form key to become valid -- because that part is
 not theme-specific. Three admin specs import from both, which is the point: an
 admin spec that proves a save reached a shopper is looking at a storefront
 page, and should read it the way the storefront specs do.
+
+### Where new code belongs
+
+The suite is moving to three layers, one spec at a time
+([#2](https://github.com/mage-os-lab/e2e-tests/issues/2)).
+`storefront/guest-checkout.spec.ts` and `admin/create-order.spec.ts` are
+converted; the rest still hold some selectors and waits of their own.
+
+| Layer | Holds | Lives in |
+| --- | --- | --- |
+| Spec | the steps and the outcome a test exists to prove | `*.spec.ts` |
+| Test data | people, addresses and other values a test puts into the store | `data.ts` |
+| Helpers | selectors, waits and the interactions built on them | `storefront/luma.ts`, `storefront/shop.ts`, `admin/order-create.ts`, the `support.ts` files |
+
+- **A spec has no selectors and no waits of its own.** It calls a helper to
+  act and asserts on the locators the helper exposes:
+  `await checkout.chooseFlatRate()`, then
+  `await expect(order.status).toHaveText('Processing')`.
+- **A helper acts and waits, and does not assert the outcome.** It may wait
+  until the page has caught up with what it did -- a form key, a reload -- but
+  whether the store did the right thing is the spec's call, so a reviewer can
+  see what a test accepts without opening the helper.
+- **Test data that must be unique is made by a function** called inside the
+  test body, so every attempt, retries included, gets its own.
+- **Comments on Magento's markup and timing go with the code they explain.**
+  A selector's comment sits beside the selector; a wait's beside the wait.
+
+### Choosing a selector
+
+Use the first option that identifies the element reliably:
+
+1. **Role or label**, such as `getByRole('button', { name: 'Place Order' })`.
+   Names depend on the store's language; the suite runs in `en_US`.
+2. **An id, `name` or `data-role`** already in the markup, such as `#qty` or
+   `[data-role="proceed-to-checkout"]`.
+3. **A CSS class**, only when the markup offers nothing better.
+
+If an element has no stable hook, propose one for core, as in
+mage-os/mageos-magento2#204.
 
 ## Checks on every change
 

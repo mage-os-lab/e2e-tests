@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures';
 import { luma } from './luma';
-import { customerPassword, newShopper, registerCustomer } from './support';
+import { awaitCustomerData, customerPassword, newShopper, registerCustomer } from './support';
 
 /**
  * The storefront half of having customers: register, sign out, sign back in.
@@ -83,6 +83,7 @@ test.describe('Storefront customer account', () => {
 
             await page.fill(luma.loginEmail, customer.email);
             await page.fill(luma.loginPassword, customerPassword);
+            await awaitCustomerData(page);
             await page.locator(luma.loginSubmit).click();
 
             await expect(page).toHaveURL(/\/customer\/account\/?$/);
@@ -103,6 +104,7 @@ test.describe('Storefront customer account', () => {
 
         await page.fill(luma.loginEmail, unknown);
         await page.fill(luma.loginPassword, 'not-the-password-1A');
+        await awaitCustomerData(page);
         await page.locator(luma.loginSubmit).click();
 
         // Magento deliberately says the same thing for a wrong password and

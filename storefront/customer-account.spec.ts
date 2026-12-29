@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures';
 import { luma } from './luma';
-import { customerPassword, newShopper, registerCustomer } from './support';
+import { customerPassword, newShopper } from '../data';
+import { registerCustomer } from './support';
 
 /**
  * The storefront half of having customers: register, sign out, sign back in.
@@ -17,7 +18,7 @@ import { customerPassword, newShopper, registerCustomer } from './support';
  * configuration rather than assumed:
  *
  * - A password needs 8 characters and 3 of the 4 character classes. See
- *   customerPassword in support.ts.
+ *   customerPassword in data.ts.
  * - Registration signs the customer in. CreatePost calls
  *   setCustomerDataAsLoggedIn unless customer/create_account/confirm is set,
  *   and it is 0. So the login page is only reachable after signing out --

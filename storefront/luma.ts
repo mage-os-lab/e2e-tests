@@ -7,6 +7,9 @@
  * one that buys a fixture product agree on what a product page looks like.
  */
 export const luma = {
+    // The header minicart's container, which every storefront page renders
+    // whether the cart is empty or not.
+    minicart: '[data-block="minicart"]',
     navCategory: '.navigation li.level0 > a',
     // The category/search listing wrapper. Scoping to it matters: Luma's
     // sidebar blocks render product items too, so an unscoped product-item

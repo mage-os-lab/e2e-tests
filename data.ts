@@ -48,6 +48,17 @@ export function newGuest() {
     };
 }
 
+/**
+ * An email address no account has, for a sign-in that must be refused.
+ *
+ * New for every attempt, so the failure is counted against a login name
+ * nobody will ever use again: the storefront CAPTCHA arms after three failures
+ * per login name, and the count outlives the run.
+ */
+export function unknownEmail(): string {
+    return `mageos-e2e-nobody-${uniqueStamp()}@example.test`;
+}
+
 /** The customer an admin creates an order for, as a new account. */
 export function newOrderCustomer() {
     const stamp = uniqueStamp();

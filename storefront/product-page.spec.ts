@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures';
-import { luma } from './luma';
-import { awaitFormKey, parseMoney, selectRequiredOptions } from './support';
+import { shop } from './shop';
+import { parseMoney } from './support';
 
 /**
  * A product page and the cart it fills, asserted properly.
@@ -29,22 +29,24 @@ const quantity = 3;
 
 test.describe('Product page', () => {
     test('adds a product to the cart from its own page', { tag: ['@catalog', '@cart'] }, async ({ page }) => {
+        const { body, catalog, product, cart } = shop(page);
         let productName = '';
 
         await test.step('the catalog lists a product', async () => {
-            await page.goto('/');
+            await catalog.openHome();
+            await expect(
+                catalog.navCategories.first(),
+                'the fixture categories should appear in the main navigation',
+            ).toBeVisible();
+            await catalog.openFirstCategory();
 
-            const category = page.locator(luma.navCategory).first();
-            await expect(category, 'the fixture categories should appear in the main navigation').toBeVisible();
-            await category.click();
-
-            await expect(page.locator('body')).toHaveClass(/catalog-category-view/);
+            await expect(body).toHaveClass(/catalog-category-view/);
 
             // Read the name from the listing so the product page can be
             // checked against what the listing promised. A page that renders
             // a different product than the link said is a url rewrite bug,
             // and nothing else in this suite would see it.
-            const link = page.locator(luma.productList).locator(luma.productItemLink).first();
+            const link = catalog.listedProductLinks.first();
             await expect(link).toBeVisible();
             productName = (await link.innerText()).trim();
 
@@ -54,66 +56,62 @@ test.describe('Product page', () => {
         let unitPrice = 0;
 
         await test.step(`the product page offers ${productName} for sale`, async () => {
-            await expect(page.locator('body')).toHaveClass(/catalog-product-view/);
-            await expect(page.locator(luma.pageTitle)).toContainText(productName);
+            await expect(body).toHaveClass(/catalog-product-view/);
+            await expect(product.title).toContainText(productName);
 
             // A sku on the page means the attribute was loaded, not just the
             // url rewrite resolved. Asserted as "not empty" rather than
             // against a value: on a configurable this is the parent's sku
             // until an option is chosen.
-            await expect(page.locator(luma.productSku).first()).not.toBeEmpty();
+            await expect(product.sku.first()).not.toBeEmpty();
 
             // The in-stock variant of the availability block. An unsalable
             // product renders the page and no add-to-cart button, which is a
             // far more confusing failure three steps later.
-            await expect(page.locator(luma.productStock).first()).toBeVisible();
+            await expect(product.inStock.first()).toBeVisible();
 
-            const price = page.locator(luma.productPrice).first();
+            const price = product.price.first();
             await expect(price, 'a priced product means the price index ran').toBeVisible();
             unitPrice = parseMoney(await price.innerText());
             expect(unitPrice, 'the product page should render a price').toBeGreaterThan(0);
 
-            await selectRequiredOptions(page);
+            await product.chooseRequiredOptions();
         });
 
         await test.step(`the cart accepts ${quantity} of it`, async () => {
             // Not the default quantity: 1 is what the field already says, so
             // a spec that leaves it alone cannot tell a quantity that was
             // applied from one that was ignored.
-            const qty = page.locator(luma.productQty);
-            await qty.fill(String(quantity));
-            await expect(qty).toHaveValue(String(quantity));
+            await product.setQuantity(quantity);
+            await expect(product.quantity).toHaveValue(String(quantity));
 
-            await awaitFormKey(page);
-            await page.locator(luma.addToCart).click();
+            await product.submitToCart();
 
             // Magento names the product in the message, which is the cheapest
             // proof that what reached the quote is what was on screen.
-            await expect(page.locator(luma.cartSuccess)).toContainText(
-                `You added ${productName} to your shopping cart.`,
-            );
+            await expect(product.addedMessage).toContainText(`You added ${productName} to your shopping cart.`);
 
             // The counter is private content, fetched separately from the
             // page, so it is polled rather than read once. It is also the
             // only place the suite sees the quote through a different request
             // than the one that filled it.
             await expect
-                .poll(async () => (await page.locator(luma.minicartCounter).innerText()).trim(), {
+                .poll(async () => (await product.minicartCounter.innerText()).trim(), {
                     message: 'the minicart should count the quantity that was added',
                 })
                 .toBe(String(quantity));
         });
 
         await test.step('the cart page agrees with itself', async () => {
-            await page.goto('/checkout/cart/');
+            await cart.open();
 
-            await expect(page.locator('body')).toHaveClass(/checkout-cart-index/);
-            await expect(page.locator(luma.cartItem)).toHaveCount(1);
-            await expect(page.locator(luma.cartItemName)).toContainText(productName);
-            await expect(page.locator(luma.cartItemQty).first()).toHaveValue(String(quantity));
+            await expect(body).toHaveClass(/checkout-cart-index/);
+            await expect(cart.items).toHaveCount(1);
+            await expect(cart.itemNames).toContainText(productName);
+            await expect(cart.itemQuantities.first()).toHaveValue(String(quantity));
 
-            const rowPrice = parseMoney(await page.locator(luma.cartItemPrice).first().innerText());
-            const rowSubtotal = parseMoney(await page.locator(luma.cartItemSubtotal).first().innerText());
+            const rowPrice = parseMoney(await cart.itemPrices.first().innerText());
+            const rowSubtotal = parseMoney(await cart.itemSubtotals.first().innerText());
 
             // The row against itself. A quote item whose quantity and row
             // total disagree is the shape of every pricing regression worth
@@ -123,15 +121,15 @@ test.describe('Product page', () => {
                 2,
             );
 
-            const subtotal = parseMoney(await page.locator(luma.cartSubtotal).first().innerText());
+            const subtotal = parseMoney(await cart.subtotal.first().innerText());
             expect(subtotal, 'one row means the cart subtotal is that row').toBeCloseTo(rowSubtotal, 2);
 
             // Shipping is quoted on the cart page before checkout, so the
             // grand total has at least two parts to add up. A store with tax
             // or a discount renders more rows, which is why this reads the
             // ones it needs by class instead of adding up every row it finds.
-            const shipping = parseMoney(await page.locator(luma.cartShipping).first().innerText());
-            const grandTotal = parseMoney(await page.locator(luma.cartGrandTotal).first().innerText());
+            const shipping = parseMoney(await cart.shipping.first().innerText());
+            const grandTotal = parseMoney(await cart.grandTotal.first().innerText());
 
             expect(shipping, 'the cart should quote a shipping amount').not.toBeNaN();
             expect(grandTotal, 'subtotal plus shipping should be the order total').toBeCloseTo(

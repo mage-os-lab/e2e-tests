@@ -75,8 +75,7 @@ page, and should read it the way the storefront specs do.
 ### Where new code belongs
 
 The suite is split into three layers
-([#2](https://github.com/mage-os-lab/e2e-tests/issues/2)), and every spec is
-converted.
+([#2](https://github.com/mage-os-lab/e2e-tests/issues/2)).
 
 | Layer | Holds | Lives in |
 | --- | --- | --- |

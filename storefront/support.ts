@@ -120,6 +120,38 @@ export async function awaitFormKey(page: Page): Promise<void> {
 }
 
 /**
+ * Waits until Magento_Customer's customer-data module has initialised.
+ *
+ * Submitting the sign-in form invalidates the customer's private-content
+ * sections, and customer-data only has the storage to do that with once its
+ * init has run. Submitted before then, the form throws
+ * `Cannot read properties of undefined (reading 'remove')`: an uncaught
+ * error, which fixtures.ts reports as a finding. The page is fully rendered
+ * by then, so nothing visible says the form is not ready yet.
+ *
+ * Measured on Mage-OS 4.2.0 (customer-account.spec.ts, 40 repeats): the error
+ * appeared 4 times with no wait and 0 times after waiting for
+ * getInitCustomerData(), the promise the module resolves at the end of its
+ * init.
+ */
+export async function awaitCustomerData(page: Page): Promise<void> {
+    await page.waitForFunction(() => typeof (window as { require?: unknown }).require === 'function');
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) => {
+                type CustomerData = { getInitCustomerData(): { done(callback: () => void): void } };
+                const amdRequire = (window as unknown as {
+                    require: (modules: string[], callback: (customerData: CustomerData) => void) => void;
+                }).require;
+
+                amdRequire(['Magento_Customer/js/customer-data'], (customerData) => {
+                    customerData.getInitCustomerData().done(() => resolve());
+                });
+            }),
+    );
+}
+
+/**
  * Drops the cookies an admin spec is carrying, so the storefront half of it
  * runs as a visitor.
  *

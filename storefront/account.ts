@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 import { type Address, customerPassword, type Person, shopperAddress } from '../data';
 import { luma } from './luma';
-import { awaitFormKey, fillAddressFields, registerCustomer } from './support';
+import { awaitCustomerData, awaitFormKey, fillAddressFields, registerCustomer } from './support';
 
 /**
  * A shopper's account: registration, signing in and out, the address book and
@@ -43,10 +43,15 @@ export function account(page: Page) {
             await page.goto('/customer/account/login/');
         },
 
-        /** Fills and submits the sign-in form. The password defaults to the suite's. */
+        /**
+         * Fills and submits the sign-in form, once customer-data can take the
+         * submit (see awaitCustomerData). The password defaults to the
+         * suite's.
+         */
         async signIn(email: string, password: string = customerPassword): Promise<void> {
             await page.fill(luma.loginEmail, email);
             await page.fill(luma.loginPassword, password);
+            await awaitCustomerData(page);
             await page.locator(luma.loginSubmit).click();
         },
 

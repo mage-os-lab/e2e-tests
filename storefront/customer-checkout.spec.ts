@@ -1,13 +1,7 @@
 import { expect, test } from '../fixtures';
 import { luma } from './luma';
-import {
-    awaitFormKey,
-    fillAddressFields,
-    newShopper,
-    registerCustomer,
-    selectRequiredOptions,
-    shopperAddress,
-} from './support';
+import { newShopper, shopperAddress } from '../data';
+import { awaitFormKey, fillAddressFields, registerCustomer, selectRequiredOptions } from './support';
 
 /**
  * Checkout as a signed-in customer, which is not the guest path with a

@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
-import { adminGrid, adminSelectors, adminUrl } from './support';
+import { productGridPage } from './catalog';
+import { adminGrid, adminPage, adminUrl } from './support';
 
 /**
  * The first admin screen worth gating a release on, and deliberately ahead of
@@ -14,25 +15,16 @@ import { adminGrid, adminSelectors, adminUrl } from './support';
  * readable in a release report.
  */
 
-const productGrid = {
-    // Not adminhtml-catalog-product-index: the body class is the full action
-    // name, and this controller answers under the catalog route, so the admin
-    // screens outside Magento_Backend are not prefixed the way the dashboard
-    // and the login page are.
-    bodyClass: /catalog-product-index/,
-    route: 'catalog/product/',
-    component: 'product_listing',
-};
-
 test.describe('Admin product grid', () => {
     test('@admin renders the product grid', async ({ page }) => {
-        const grid = adminGrid(page, productGrid.component);
+        const { body, pageTitle } = adminPage(page);
+        const grid = adminGrid(page, productGridPage.component);
 
         await test.step('the listing page loads under the admin frontname', async () => {
-            await page.goto(adminUrl(productGrid.route));
+            await page.goto(adminUrl(productGridPage.route));
 
-            await expect(page.locator('body')).toHaveClass(productGrid.bodyClass);
-            await expect(page.locator(adminSelectors.pageTitle)).toContainText('Products');
+            await expect(body).toHaveClass(productGridPage.bodyClass);
+            await expect(pageTitle).toContainText('Products');
         });
 
         await test.step('the grid component draws the catalog', async () => {
@@ -61,9 +53,9 @@ test.describe('Admin product grid', () => {
     });
 
     test('@admin filters the product grid by sku', async ({ page }) => {
-        const grid = adminGrid(page, productGrid.component);
+        const grid = adminGrid(page, productGridPage.component);
 
-        await page.goto(adminUrl(productGrid.route));
+        await page.goto(adminUrl(productGridPage.route));
         await grid.ready();
         // The grid remembers its filters per admin user, so a retry of this
         // test would otherwise inherit the filter the failed attempt applied

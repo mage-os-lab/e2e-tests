@@ -1,8 +1,8 @@
-import { type APIRequestContext, type Page } from '@playwright/test';
+import { newCouponCode, newGuest } from '../data';
 import { expect, test } from '../fixtures';
-import { luma } from '../storefront/luma';
-import { asShopper, awaitFormKey, fillAddressFields, parseMoney, selectRequiredOptions } from '../storefront/support';
-import { admin } from './support';
+import { shop } from '../storefront/shop';
+import { asShopper, parseMoney } from '../storefront/support';
+import { adminApi } from './rest';
 
 /**
  * A coupon, from the rule that makes it to the order that uses it.
@@ -38,72 +38,30 @@ import { admin } from './support';
 
 const discountPercent = 10;
 
-/** An admin bearer token, the way an integration gets one. */
-async function adminToken(request: APIRequestContext): Promise<string> {
-    const response = await request.post('/rest/V1/integration/admin/token', {
-        data: { username: admin.user, password: admin.password },
-    });
-    expect(response.status(), `the admin token endpoint should accept the admin: ${await response.text()}`).toBe(200);
-
-    return (await response.json()) as string;
-}
-
-/**
- * Opens Apply Discount Code, which arrives closed on every load of the cart.
- *
- * A click before mage/collapsible has bound the title does nothing, and the
- * input then never shows. So this waits for the widget to stamp aria-expanded
- * on the title first, and clicks only if it says closed.
- */
-async function openCouponForm(page: Page): Promise<void> {
-    const toggle = page.locator(luma.couponToggle);
-    await expect(toggle, 'the discount form should initialise').toHaveAttribute('aria-expanded', /true|false/);
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
-        await toggle.click();
-    }
-    await expect(page.locator(luma.couponInput)).toBeVisible();
-}
-
-/** The checkout's shipping step, filled in as a guest. */
-async function fillGuestShipping(page: Page, email: string): Promise<void> {
-    await expect(page.locator(luma.checkoutEmail)).toBeVisible();
-    await page.locator(luma.checkoutEmail).fill(email);
-
-    const form = page.locator(luma.shippingForm);
-    await form.locator('input[name="firstname"]').fill('Mage');
-    await form.locator('input[name="lastname"]').fill('Coupon');
-    await fillAddressFields(form);
-}
-
 test.describe('Coupons', () => {
     test('@admin a coupon made through the API discounts the cart and ships it free', { tag: ['@checkout', '@coupon', '@api'] }, async ({ page, request }) => {
+        const { body, messages, catalog, product, cart, checkout, success } = shop(page);
         // Per attempt: a retry must not find the first attempt's coupon.
-        const stamp = Date.now();
-        const code = `MAGEOS-E2E-${stamp}`;
-        const email = `mageos-e2e-coupon-${stamp}@example.test`;
+        const code = newCouponCode();
+        const guest = newGuest();
 
         await test.step('the API makes a rule with free shipping and a coupon code', async () => {
-            const headers = { Authorization: `Bearer ${await adminToken(request)}` };
+            const api = await adminApi(request);
 
-            const created = await request.post('/rest/V1/salesRules', {
-                headers,
-                data: {
-                    rule: {
-                        name: `Mage-OS e2e ${code}`,
-                        is_active: true,
-                        // The base website and the four groups a stock store
-                        // ships: NOT LOGGED IN, General, Wholesale, Retailer.
-                        website_ids: [1],
-                        customer_group_ids: [0, 1, 2, 3],
-                        coupon_type: 'SPECIFIC_COUPON',
-                        simple_action: 'by_percent',
-                        discount_amount: discountPercent,
-                        // The constant, not the number it is stored as. Before
-                        // #500 this saved as 0.
-                        simple_free_shipping: 'MATCHING_ITEMS_ONLY',
-                        stop_rules_processing: false,
-                    },
-                },
+            const created = await api.createSalesRule({
+                name: `Mage-OS e2e ${code}`,
+                is_active: true,
+                // The base website and the four groups a stock store ships:
+                // NOT LOGGED IN, General, Wholesale, Retailer.
+                website_ids: [1],
+                customer_group_ids: [0, 1, 2, 3],
+                coupon_type: 'SPECIFIC_COUPON',
+                simple_action: 'by_percent',
+                discount_amount: discountPercent,
+                // The constant, not the number it is stored as. Before #500
+                // this saved as 0.
+                simple_free_shipping: 'MATCHING_ITEMS_ONLY',
+                stop_rules_processing: false,
             });
             expect(created.status(), `the rule should be created: ${await created.text()}`).toBe(200);
             const ruleId = (await created.json()).rule_id as number;
@@ -111,17 +69,14 @@ test.describe('Coupons', () => {
             // What was stored, read back the way an integration would. The
             // API answered 200 before the fix too, so the answer to the POST
             // proves nothing; 1 is OfflineShipping's FREE_SHIPPING_ITEM.
-            const stored = await request.get(`/rest/V1/salesRules/${ruleId}`, { headers });
+            const stored = await api.getSalesRule(ruleId);
             expect(stored.status()).toBe(200);
             expect(
                 String((await stored.json()).simple_free_shipping),
                 'MATCHING_ITEMS_ONLY should be stored as free shipping for matching items (1)',
             ).toBe('1');
 
-            const coupon = await request.post('/rest/V1/coupons', {
-                headers,
-                data: { coupon: { rule_id: ruleId, code, type: 0, is_primary: true } },
-            });
+            const coupon = await api.createCoupon({ rule_id: ruleId, code, type: 0, is_primary: true });
             expect(coupon.status(), `the coupon should be created: ${await coupon.text()}`).toBe(200);
         });
 
@@ -129,71 +84,62 @@ test.describe('Coupons', () => {
 
         await test.step('a visitor puts a product in the cart and is quoted shipping', async () => {
             await asShopper(page);
-            await page.goto('/');
+            await catalog.openHome();
 
-            const category = page.locator(luma.navCategory).first();
-            await expect(category).toBeVisible();
-            await category.click();
-            await page.locator(luma.productList).locator(luma.productItemLink).first().click();
-            await expect(page.locator('body')).toHaveClass(/catalog-product-view/);
+            await expect(catalog.navCategories.first()).toBeVisible();
+            await catalog.openFirstCategory();
+            await catalog.listedProductLinks.first().click();
+            await expect(body).toHaveClass(/catalog-product-view/);
 
-            await selectRequiredOptions(page);
-            await awaitFormKey(page);
-            await page.locator(luma.addToCart).click();
-            await expect(page.locator(luma.cartSuccess)).toContainText('to your shopping cart');
+            await product.addToCart();
+            await expect(product.addedMessage).toContainText('to your shopping cart');
 
-            await page.goto('/checkout/cart/');
-            await expect(page.locator(luma.cartItem)).toHaveCount(1);
+            await cart.open();
+            await expect(cart.items).toHaveCount(1);
 
-            subtotal = parseMoney(await page.locator(luma.cartSubtotal).first().innerText());
+            subtotal = parseMoney(await cart.subtotal.first().innerText());
             expect(subtotal, 'the cart should have a subtotal').toBeGreaterThan(0);
 
             // Free shipping is only an assertion if shipping cost something
             // without it.
             await expect
-                .poll(async () => parseMoney(await page.locator(luma.cartShipping).first().innerText()), {
+                .poll(async () => parseMoney(await cart.shipping.first().innerText()), {
                     message: 'Flat Rate should charge for shipping before the coupon',
                 })
                 .toBeGreaterThan(0);
-            await expect(page.locator(luma.cartDiscount)).toHaveCount(0);
+            await expect(cart.discount).toHaveCount(0);
         });
 
         await test.step('a code nobody issued is refused', async () => {
             // The control. A cart that accepted any code would satisfy every
             // assertion in the next step.
             const bogus = `NOT-${code}`;
-            await openCouponForm(page);
-            await page.locator(luma.couponInput).fill(bogus);
-            await awaitFormKey(page);
-            await page.locator(luma.couponApply).click();
+            await cart.applyCoupon(bogus);
 
-            await expect(page.locator(luma.errorMessage)).toContainText(`The coupon code "${bogus}" is not valid.`);
-            await expect(page.locator(luma.cartDiscount)).toHaveCount(0);
+            await expect(messages.error).toContainText(`The coupon code "${bogus}" is not valid.`);
+            await expect(cart.discount).toHaveCount(0);
         });
 
         await test.step('the issued code takes 10% off and the shipping', async () => {
-            await openCouponForm(page);
-            await page.locator(luma.couponInput).fill(code);
-            await awaitFormKey(page);
-            await page.locator(luma.couponApply).click();
+            await cart.applyCoupon(code);
 
-            await expect(page.locator(luma.successMessage)).toContainText(`You used coupon code "${code}".`);
+            await expect(messages.success).toContainText(`You used coupon code "${code}".`);
 
             // The totals are drawn by Knockout after the shipping estimate
             // comes back, so each is polled rather than read once.
             await expect
-                .poll(async () => parseMoney(await page.locator(luma.cartDiscount).first().innerText()), {
+                .poll(async () => parseMoney(await cart.discount.first().innerText()), {
                     message: `the discount should be ${discountPercent}% of the ${subtotal} subtotal`,
                 })
                 .toBeCloseTo(-(subtotal * discountPercent) / 100, 1);
             await expect
-                .poll(async () => parseMoney(await page.locator(luma.cartShipping).first().innerText()), {
+                .poll(async () => parseMoney(await cart.shipping.first().innerText()), {
                     message: 'the coupon should make shipping free',
                 })
                 .toBe(0);
 
-            const discount = parseMoney(await page.locator(luma.cartDiscount).first().innerText());
-            const grandTotal = parseMoney(await page.locator(luma.cartGrandTotal).first().innerText());
+            const discount = parseMoney(await cart.discount.first().innerText());
+            const grandTotal = parseMoney(await cart.grandTotal.first().innerText());
             expect(grandTotal, 'the order total should be the subtotal less the discount').toBeCloseTo(
                 subtotal + discount,
                 2,
@@ -201,41 +147,41 @@ test.describe('Coupons', () => {
         });
 
         await test.step('checkout keeps the discount and the free shipping', async () => {
-            await page.locator(luma.proceedToCheckout).click();
-            await fillGuestShipping(page, email);
+            await cart.proceedToCheckout();
+            await expect(checkout.email).toBeVisible();
+            await checkout.enterGuestAddress(guest);
 
-            const flatRate = page.locator(luma.shippingMethodRow).filter({ has: page.locator(luma.shippingMethod) });
-            await expect(flatRate, 'Flat Rate should still be offered').toBeVisible();
+            await expect(checkout.flatRate, 'Flat Rate should still be offered').toBeVisible();
             await expect
-                .poll(async () => parseMoney(await flatRate.locator('.price').first().innerText()), {
+                .poll(async () => parseMoney(await checkout.flatRatePrice.innerText()), {
                     message: 'Flat Rate should cost nothing with the coupon applied',
                 })
                 .toBe(0);
-            await page.locator(luma.shippingMethod).check();
-            await page.locator(luma.nextButton).click();
+            await checkout.chooseFlatRate();
+            await checkout.continueToPayment();
 
-            await expect(page.locator(luma.paymentSection)).toBeVisible();
-            await expect(page.locator(luma.summaryDiscount)).toBeVisible();
+            await expect(checkout.paymentSection).toBeVisible();
+            await expect(checkout.summary.discount).toBeVisible();
             expect(
-                parseMoney(await page.locator(luma.summaryShipping).first().innerText()),
+                parseMoney(await checkout.summary.shipping.first().innerText()),
                 'the order summary should charge nothing for shipping',
             ).toBe(0);
-            const discount = parseMoney(await page.locator(luma.summaryDiscount).innerText());
+            const discount = parseMoney(await checkout.summary.discount.innerText());
             expect(discount, 'the order summary should carry the cart discount').toBeCloseTo(
                 -(subtotal * discountPercent) / 100,
                 1,
             );
-            const grandTotal = parseMoney(await page.locator(luma.summaryGrandTotal).innerText());
+            const grandTotal = parseMoney(await checkout.summary.grandTotal.innerText());
             expect(grandTotal, 'the order total should be the subtotal less the discount').toBeCloseTo(
                 subtotal + discount,
                 2,
             );
 
-            await expect(page.locator('input[value="checkmo"]')).toBeChecked();
-            await page.locator(luma.placeOrder).click();
+            await expect(checkout.checkMoneyOrder).toBeChecked();
+            await checkout.placeOrder();
 
             await expect(page).toHaveURL(/checkout\/onepage\/success/);
-            await expect(page.locator(luma.successBlock)).toContainText(/\d{9}/);
+            await expect(success.block).toContainText(/\d{9}/);
         });
     });
 });

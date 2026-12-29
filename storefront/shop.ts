@@ -19,14 +19,46 @@ export function shop(page: Page) {
     const body = page.locator('body');
     const shippingForm = page.locator(luma.shippingForm);
     const successBlock = page.locator(luma.successBlock);
+    // The category/search listing, scoped: see luma.productList for why an
+    // unscoped product item counts things that are not in the listing.
+    const listing = page.locator(luma.productList);
 
     return {
         /** The body element, whose class names the page Magento rendered. */
         body,
+        pageTitle: page.locator(luma.pageTitle),
+
+        /** What any storefront page carries, whichever page it is. */
+        layout: {
+            minicart: page.locator(luma.minicart),
+            stylesheets: page.locator('link[rel="stylesheet"]'),
+
+            /**
+             * How many CSS rules the page's stylesheets parsed into. A
+             * stylesheet that 404s is still a link element, so this is what
+             * tells a store with an empty pub/static from one with styles.
+             * Sheets the browser will not let a script read count as none.
+             */
+            async parsedCssRuleCount(): Promise<number> {
+                return page.evaluate(() =>
+                    Array.from(document.styleSheets).reduce((total, sheet) => {
+                        try {
+                            return total + sheet.cssRules.length;
+                        } catch {
+                            return total;
+                        }
+                    }, 0),
+                );
+            },
+        },
 
         catalog: {
             navCategories: page.locator(luma.navCategory),
             productItems: page.locator(luma.productItem),
+            /** The products in the listing on screen, scoped to it. */
+            listedProducts: listing.locator(luma.productItem),
+            /** Each listed product's name, as the link to its page. */
+            listedProductLinks: listing.locator(luma.productItemLink),
 
             async openHome(): Promise<void> {
                 await page.goto('/');
@@ -46,9 +78,31 @@ export function shop(page: Page) {
         product: {
             title: page.locator(luma.pageTitle),
             price: page.locator(luma.productPrice),
+            sku: page.locator(luma.productSku),
+            inStock: page.locator(luma.productStock),
+            quantity: page.locator(luma.productQty),
             addToCartButton: page.locator(luma.addToCart),
             addedMessage: page.locator(luma.cartSuccess),
             minicartCounter: page.locator(luma.minicartCounter),
+
+            /** See selectRequiredOptions for why this waits for the options. */
+            async chooseRequiredOptions(): Promise<void> {
+                await selectRequiredOptions(page);
+            },
+
+            async setQuantity(quantity: number): Promise<void> {
+                await page.locator(luma.productQty).fill(String(quantity));
+            },
+
+            /**
+             * Submits the add-to-cart form as it stands, once its form key is
+             * one the server accepts. For a spec that has chosen the options
+             * itself: choosing a swatch twice deselects it.
+             */
+            async submitToCart(): Promise<void> {
+                await awaitFormKey(page);
+                await page.locator(luma.addToCart).click();
+            },
 
             /**
              * Chooses whatever options the product requires, waits for a
@@ -64,7 +118,14 @@ export function shop(page: Page) {
         },
 
         cart: {
+            items: page.locator(luma.cartItem),
             itemNames: page.locator(luma.cartItemName),
+            itemQuantities: page.locator(luma.cartItemQty),
+            itemPrices: page.locator(luma.cartItemPrice),
+            itemSubtotals: page.locator(luma.cartItemSubtotal),
+            subtotal: page.locator(luma.cartSubtotal),
+            shipping: page.locator(luma.cartShipping),
+            grandTotal: page.locator(luma.cartGrandTotal),
             proceedToCheckoutButton: page.locator(luma.proceedToCheckout),
 
             async open(): Promise<void> {
@@ -78,9 +139,18 @@ export function shop(page: Page) {
 
         checkout: {
             email: page.locator(luma.checkoutEmail),
+            shippingForm,
+            /** The saved address checkout preselected for a signed-in shopper. */
+            selectedAddress: page.locator(luma.checkoutSelectedAddress),
+            /** The payment step's recap of where the order ships. */
+            shipTo: page.locator(luma.checkoutShipTo),
             flatRate: page.locator(luma.shippingMethod),
             paymentSection: page.locator(luma.paymentSection),
             checkMoneyOrder: page.locator(luma.checkMoneyOrder),
+
+            async open(): Promise<void> {
+                await page.goto('/checkout/');
+            },
 
             /**
              * Types a guest's email and shipping address.
@@ -112,6 +182,8 @@ export function shop(page: Page) {
         success: {
             title: page.locator(luma.successPageTitle),
             block: successBlock,
+            /** The increment id as a link, which only a signed-in shopper gets. */
+            orderLink: page.locator(luma.successOrderNumber),
 
             /**
              * The increment id on the success page, or '' when there is none.
@@ -123,6 +195,37 @@ export function shop(page: Page) {
              */
             async incrementId(): Promise<string> {
                 return (await successBlock.innerText()).match(/\d{9}/)?.[0] ?? '';
+            },
+        },
+
+        search: {
+            input: page.locator(luma.searchInput),
+            resultsCount: page.locator(luma.searchResultsCount),
+            noResults: page.locator(luma.searchNoResults),
+            results: listing.locator(luma.productItem),
+
+            /**
+             * Types a term into the header's quick search and submits it.
+             *
+             * By keyboard, not by clicking the button, and that is a measured
+             * decision rather than a preference. Magento_Search's form-mini
+             * widget runs a debounced 'input' handler about 400ms after
+             * typing stops, which sets submitBtn.disabled = true; the
+             * re-enable alongside it does not stick, so from then on the
+             * button is dead. Measured against this store, with the button
+             * already disabled: Enter submits, a click does not, and not even
+             * a forced click does. Enter works whether the widget has settled
+             * or not, so it is the only submission a spec can rely on.
+             */
+            async submit(term: string): Promise<void> {
+                const input = page.locator(luma.searchInput);
+                await input.fill(term);
+                await input.press('Enter');
+            },
+
+            /** The results page for a term, by url, without the form. */
+            async openResultsFor(term: string): Promise<void> {
+                await page.goto(`/catalogsearch/result/?q=${encodeURIComponent(term)}`);
             },
         },
     };

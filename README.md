@@ -74,16 +74,16 @@ page, and should read it the way the storefront specs do.
 
 ### Where new code belongs
 
-The suite is moving to three layers, one spec at a time
-([#2](https://github.com/mage-os-lab/e2e-tests/issues/2)).
-`storefront/guest-checkout.spec.ts` and `admin/create-order.spec.ts` are
-converted; the rest still hold some selectors and waits of their own.
+The suite is moving to three layers
+([#2](https://github.com/mage-os-lab/e2e-tests/issues/2)). Every storefront
+spec and `admin/create-order.spec.ts` are converted; the other admin specs
+still hold some selectors and waits of their own.
 
 | Layer | Holds | Lives in |
 | --- | --- | --- |
 | Spec | the steps and the outcome a test exists to prove | `*.spec.ts` |
 | Test data | people, addresses and other values a test puts into the store | `data.ts` |
-| Helpers | selectors, waits and the interactions built on them | `storefront/luma.ts`, `storefront/shop.ts`, `admin/order-create.ts`, the `support.ts` files |
+| Helpers | selectors, waits and the interactions built on them | `storefront/luma.ts`, `storefront/shop.ts`, `storefront/category.ts`, `storefront/account.ts`, `admin/order-create.ts`, the `support.ts` files |
 
 - **A spec has no selectors and no waits of its own.** It calls a helper to
   act and asserts on the locators the helper exposes:

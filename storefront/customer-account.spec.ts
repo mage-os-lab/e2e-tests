@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures';
-import { luma } from './luma';
-import { customerPassword, newShopper } from '../data';
-import { registerCustomer } from './support';
+import { newShopper, unknownEmail } from '../data';
+import { account } from './account';
+import { shop } from './shop';
 
 /**
  * The storefront half of having customers: register, sign out, sign back in.
@@ -28,90 +28,78 @@ import { registerCustomer } from './support';
  * - The storefront CAPTCHA is on (customer/captcha/enable = 1) for
  *   user_login and user_forgotpassword, in after_fail mode, after 3 failures
  *   *per login name*. The refusal test below signs in as an address that is
- *   generated per run, so it can never be the third failure for anything.
+ *   new for every attempt (unknownEmail in data.ts), so it can never be the
+ *   third failure for anything.
  *   Registration has no CAPTCHA: user_create is in always_for but not in
  *   customer/captcha/forms.
  */
 
 test.describe('Storefront customer account', () => {
     test('creates an account and signs back into it', { tag: ['@customer'] }, async ({ page }) => {
+        const { body, pageTitle } = shop(page);
+        const shopper = account(page);
         const customer = newShopper();
 
         await test.step('the registration form accepts a new account', async () => {
-            await registerCustomer(page, customer);
+            await shopper.register(customer);
         });
 
         await test.step('registering signs the customer in', async () => {
-            await expect(page.locator(luma.successMessage)).toContainText(
-                'Thank you for registering with',
-            );
+            await expect(shopper.successMessage).toContainText('Thank you for registering with');
             await expect(page).toHaveURL(/\/customer\/account\/?$/);
-            await expect(page.locator('body')).toHaveClass(/customer-account-index/);
+            await expect(body).toHaveClass(/customer-account-index/);
 
             // The dashboard's Contact Information box, which the server
             // renders from the saved entity -- so this is the registration
             // read back out of the database, not out of the form.
-            const information = page.locator(luma.accountInformation).first();
-            await expect(information).toContainText(customer.email);
-            await expect(information).toContainText(customer.lastName);
+            await expect(shopper.information).toContainText(customer.email);
+            await expect(shopper.information).toContainText(customer.lastName);
         });
 
         await test.step('signing out ends the session', async () => {
             // The link is in the DOM four times and every copy is hidden
-            // until the header's switch is clicked. Clicking the switch is
+            // until the header's switch is clicked. The switch being there is
             // therefore part of the assertion: a header that never renders
             // its customer menu is a broken header.
-            const toggle = page.locator(luma.customerWelcomeToggle).first();
-            await expect(toggle, 'the header should greet a signed-in customer').toBeVisible();
-            await toggle.click();
-
-            const signOut = page.locator(luma.signOut).first();
-            await expect(signOut).toBeVisible();
-            await signOut.click();
+            await expect(shopper.welcomeToggle, 'the header should greet a signed-in customer').toBeVisible();
+            await shopper.signOut();
 
             await expect(page).toHaveURL(/\/customer\/account\/logoutSuccess/);
-            await expect(page.locator('body')).toHaveClass(/customer-account-logoutsuccess/);
-            await expect(page.locator(luma.pageTitle)).toContainText('You are signed out');
+            await expect(body).toHaveClass(/customer-account-logoutsuccess/);
+            await expect(pageTitle).toContainText('You are signed out');
         });
 
         await test.step('the account signs back in', async () => {
-            await page.goto('/customer/account/login/');
+            await shopper.openSignIn();
 
-            await expect(page.locator('body')).toHaveClass(/customer-account-login/);
+            await expect(body).toHaveClass(/customer-account-login/);
             // Scoped to .login-container: there is a second, hidden copy of
             // every field on this page. An unscoped selector finds it.
-            await expect(page.locator(luma.loginContainer)).toBeVisible();
+            await expect(shopper.loginForm).toBeVisible();
 
-            await page.fill(luma.loginEmail, customer.email);
-            await page.fill(luma.loginPassword, customerPassword);
-            await page.locator(luma.loginSubmit).click();
+            await shopper.signIn(customer.email);
 
             await expect(page).toHaveURL(/\/customer\/account\/?$/);
-            await expect(page.locator('body')).toHaveClass(/customer-account-index/);
-            await expect(page.locator(luma.accountInformation).first()).toContainText(customer.email);
+            await expect(body).toHaveClass(/customer-account-index/);
+            await expect(shopper.information).toContainText(customer.email);
         });
     });
 
     test('refuses a credential that is not an account', { tag: ['@customer'] }, async ({ page }) => {
-        // Generated per run, so these failures are counted against a login
-        // name nobody will ever use again -- the same reason the admin
-        // sign-in spec does it. The storefront CAPTCHA arms after three
-        // failures per login name, and the count outlives the run.
-        const unknown = `mageos-e2e-nobody-${Date.now()}@example.test`;
+        const { body } = shop(page);
+        const shopper = account(page);
 
-        await page.goto('/customer/account/login/');
-        await expect(page.locator('body')).toHaveClass(/customer-account-login/);
+        await shopper.openSignIn();
+        await expect(body).toHaveClass(/customer-account-login/);
 
-        await page.fill(luma.loginEmail, unknown);
-        await page.fill(luma.loginPassword, 'not-the-password-1A');
-        await page.locator(luma.loginSubmit).click();
+        await shopper.signIn(unknownEmail(), 'not-the-password-1A');
 
         // Magento deliberately says the same thing for a wrong password and
         // an address that has no account, so this asserts the refusal and not
         // which of the two reasons it was.
-        await expect(page.locator(luma.errorMessage)).toContainText(
+        await expect(shopper.errorMessage).toContainText(
             'The account sign-in was incorrect or your account is disabled temporarily',
         );
-        await expect(page.locator('body')).toHaveClass(/customer-account-login/);
+        await expect(body).toHaveClass(/customer-account-login/);
     });
 });

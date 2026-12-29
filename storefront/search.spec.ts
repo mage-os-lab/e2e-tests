@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures';
-import { luma } from './luma';
+import { shop } from './shop';
 
 /**
  * Full-text search: the one service this gate installs and never questioned.
@@ -39,29 +39,26 @@ const absentTerm = 'zzzqxvnomatch';
 
 test.describe('Storefront search', () => {
     test('finds a product by the sku the catalogue gave it', { tag: ['@catalog', '@search'] }, async ({ page }) => {
+        const { body, pageTitle, catalog, product, search } = shop(page);
         let sku = '';
         let productName = '';
 
         await test.step('the catalogue offers a product to look for', async () => {
-            await page.goto('/');
+            await catalog.openHome();
+            await expect(
+                catalog.navCategories.first(),
+                'the fixture categories should appear in the main navigation',
+            ).toBeVisible();
+            await catalog.openFirstCategory();
+            await expect(body).toHaveClass(/catalog-category-view/);
 
-            const category = page.locator(luma.navCategory).first();
-            await expect(category, 'the fixture categories should appear in the main navigation').toBeVisible();
-            await category.click();
-            await expect(page.locator('body')).toHaveClass(/catalog-category-view/);
-
-            const firstProduct = page
-                .locator(luma.productList)
-                .locator(luma.productItem)
-                .first()
-                .locator(luma.productItemLink);
+            const firstProduct = catalog.listedProductLinks.first();
             await expect(firstProduct, 'the category should list at least one product').toBeVisible();
             productName = ((await firstProduct.textContent()) ?? '').trim();
             await firstProduct.click();
 
-            const skuValue = page.locator(luma.productSku);
-            await expect(skuValue, 'a product page should render its sku').toBeVisible();
-            sku = ((await skuValue.textContent()) ?? '').trim();
+            await expect(product.sku, 'a product page should render its sku').toBeVisible();
+            sku = ((await product.sku.textContent()) ?? '').trim();
             expect(sku, 'the sku should not be empty').not.toBe('');
         });
 
@@ -69,72 +66,55 @@ test.describe('Storefront search', () => {
             // Through the form rather than by building the url: the form is
             // part of what a storefront has to render, and a release that
             // breaks its route should fail here rather than silently never be
-            // tested.
-            await page.goto('/');
+            // tested. search.submit() says why it presses Enter.
+            await catalog.openHome();
 
-            const search = page.locator(luma.searchInput);
-            await expect(search, 'Luma should render its quick-search field').toBeVisible();
-            await search.fill(sku);
-
-            // By keyboard, not by clicking the button, and that is a measured
-            // decision rather than a preference. Magento_Search's form-mini
-            // widget runs a debounced 'input' handler about 400ms after
-            // typing stops, which sets submitBtn.disabled = true; the
-            // re-enable alongside it does not stick, so from then on the
-            // button is dead. Measured against this store, with the button
-            // already disabled: Enter submits, a click does not, and not even
-            // a forced click does. Enter works whether the widget has settled
-            // or not, so it is the only submission this spec can rely on.
-            await search.press('Enter');
+            await expect(search.input, 'Luma should render its quick-search field').toBeVisible();
+            await search.submit(sku);
 
             await expect(page).toHaveURL(/catalogsearch\/result/);
-            await expect(page.locator('body')).toHaveClass(/catalogsearch-result-index/);
-            await expect(
-                page.locator(luma.pageTitle),
-                'the results page should name what was searched for',
-            ).toContainText(sku);
+            await expect(body).toHaveClass(/catalogsearch-result-index/);
+            await expect(pageTitle, 'the results page should name what was searched for').toContainText(sku);
         });
 
         await test.step('the product is the first result', async () => {
-            const results = page.locator(luma.productList).locator(luma.productItem);
             await expect(
-                results,
+                search.results,
                 'searching a sku the catalogue just showed should return at least one result',
             ).not.toHaveCount(0);
 
             await expect(
-                page.locator(luma.searchResultsCount).first(),
+                search.resultsCount.first(),
                 'the toolbar should report how many results there were',
             ).not.toBeEmpty();
 
-            const top = results.first().locator(luma.productItemLink);
+            const top = catalog.listedProductLinks.first();
             await expect(top, 'the exact match should rank first').toHaveText(productName);
 
             await top.click();
             await expect(
-                page.locator(luma.productSku),
+                product.sku,
                 'the result should lead back to the product whose sku was searched',
             ).toHaveText(sku);
         });
     });
 
     test('returns no results for a term the catalogue does not contain', { tag: ['@catalog', '@search'] }, async ({ page }) => {
-        await page.goto(`/catalogsearch/result/?q=${encodeURIComponent(absentTerm)}`);
+        const { body, search } = shop(page);
+
+        await search.openResultsFor(absentTerm);
 
         // Still the search controller, not an error page or a redirect to the
         // homepage: an empty result is a normal answer and has to look like
         // one.
-        await expect(page.locator('body')).toHaveClass(/catalogsearch-result-index/);
+        await expect(body).toHaveClass(/catalogsearch-result-index/);
         await expect(
-            page.locator(luma.searchNoResults),
+            search.noResults,
             'an unmatched term should be reported, not answered with products',
         ).toContainText('Your search returned no results.');
 
         // The list block is not rendered at all on this page, so this counts
         // zero rather than finding an empty wrapper.
-        await expect(
-            page.locator(luma.productList).locator(luma.productItem),
-            'nothing should be listed for a term nothing matches',
-        ).toHaveCount(0);
+        await expect(search.results, 'nothing should be listed for a term nothing matches').toHaveCount(0);
     });
 });

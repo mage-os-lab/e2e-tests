@@ -17,7 +17,9 @@ export const luma = {
     productList: '.products.wrapper',
     productItem: '.product-item-info',
     productItemLink: 'a.product-item-link',
-    pageTitle: '.page-title',
+    // The page heading's text, as Magento_Theme's title block renders it on
+    // every page: <h1 class="page-title"><span data-ui-id="page-title-wrapper">.
+    pageTitle: '[data-ui-id="page-title-wrapper"]',
     productPrice: '.product-info-main .price',
     // The sku Luma prints under the product's details. On a configurable this
     // is the parent's sku and it stays that way -- measured on Mage-OS 4.0.0,
@@ -34,7 +36,7 @@ export const luma = {
     // The results count, as the toolbar renders it ("1 Item", "Items 1-12 of
     // 41"). One toolbar renders on a single page of results and two when
     // there is a second page, so this is read through .first().
-    searchResultsCount: '.toolbar-amount',
+    searchResultsCount: '#toolbar-amount',
     // The empty-result message. On a no-results page .products.wrapper is not
     // rendered at all, which is why the result count is read through it:
     // unscoped, .product-item-info matches 2 elements for one result and 1
@@ -51,9 +53,12 @@ export const luma = {
     // Layered navigation, the filter sidebar of a category page. Each filter
     // is a collapsible title over a list of links, and the title is the only
     // thing that names it, so a spec finds a filter by its title's text.
-    filterOption: '#layered-filter-block .filter-options-item',
-    filterOptionTitle: '.filter-options-title',
-    filterOptionLink: '.filter-options-content a',
+    // By mage/collapsible's own data-role hooks. The title and link
+    // selectors are only used inside one filter: unscoped, [data-role=title]
+    // also matches the block's "Shop By" heading.
+    filterOption: '#layered-filter-block [data-role="collapsible"]',
+    filterOptionTitle: '[data-role="title"]',
+    filterOptionLink: '[data-role="content"] a',
     // The count Luma prints after each filter value: "5" followed by a
     // visually hidden "items".
     filterOptionCount: '.count',
@@ -66,10 +71,11 @@ export const luma = {
     // and the view modes above, the pager and the limiter below. Every one of
     // these therefore resolves to two elements, one of them hidden, and is
     // used through :visible.
-    sorterOptions: 'select.sorter-options:visible',
-    sorterDirection: 'a.sorter-action:visible',
-    modeList: 'a.mode-list:visible',
-    limiter: 'select.limiter-options:visible',
+    // By the data-role hooks productListToolbarForm binds to.
+    sorterOptions: '[data-role="sorter"]:visible',
+    sorterDirection: '[data-role="direction-switcher"]:visible',
+    modeList: '[data-role="mode-switcher"][data-value="list"]:visible',
+    limiter: '[data-role="limiter"]:visible',
     pagerNext: '.pages a.action.next:visible',
     // Luma's availability block. `.available` is the in-stock variant -- the
     // out-of-stock one is `.unavailable` -- so the selector matching at all
@@ -81,11 +87,15 @@ export const luma = {
     swatchGroup: '.swatch-attribute',
     swatchOption: '.swatch-option:not(.disabled)',
     optionSelect: 'select.super-attribute-select',
-    cartSuccess: '.message-success',
+    // Session messages, by the data-ui-id Magento_Theme's messages template
+    // stamps on each type. The search page's "no results" notice is not a
+    // session message and has no such hook, which is why searchNoResults
+    // above stays a class.
+    cartSuccess: '[data-ui-id="message-success"]',
     minicartCounter: '.minicart-wrapper .counter-number',
     cartItemName: '.cart.item .product-item-name',
     cartItem: '.cart.item',
-    cartItemQty: '.cart.item input.qty',
+    cartItemQty: '[data-role="cart-item-qty"]',
     cartItemPrice: '.cart.item .col.price .price',
     cartItemSubtotal: '.cart.item .col.subtotal .price',
     // The totals block, by row class rather than by position: a store with
@@ -126,7 +136,7 @@ export const luma = {
     // Check / Money order's radio, by the method code it submits.
     checkMoneyOrder: 'input[value="checkmo"]',
     placeOrder: '#checkout-payment-method-load button.action.checkout.primary',
-    successPageTitle: '.page-title',
+    successPageTitle: '[data-ui-id="page-title-wrapper"]',
     successBlock: '.checkout-success',
     // The increment id on the success page, as a link. success.phtml wraps it
     // in a.order-number only when the viewer can open the order, so this
@@ -166,8 +176,8 @@ export const luma = {
     // address a customer saves becomes the default for both billing and
     // shipping, so this is where a just-saved first address shows up.
     defaultBillingAddress: '.box-address-billing .box-content',
-    errorMessage: '.message-error',
-    successMessage: '.message-success',
+    errorMessage: '[data-ui-id="message-error"]',
+    successMessage: '[data-ui-id="message-success"]',
 
     // Sign-in. Every selector here is scoped to .login-container, and that is
     // not tidiness. Magento renders the authentication popup -- the one
@@ -197,8 +207,10 @@ export const luma = {
     // Luma renders the sign-out link four times -- header panel, account
     // menu, and the two copies the authentication popup brings -- and hides
     // every one of them until the header's customer-welcome switch is
-    // clicked.
-    customerWelcomeToggle: '.panel.header .customer-welcome button.action.switch',
+    // clicked. The switch itself is in the page twice, in the header panel
+    // and in the Account tab of the mobile navigation, so it stays scoped to the
+    // header.
+    customerWelcomeToggle: '.panel.header [data-action="customer-menu-toggle"]',
     signOut: 'a[href*="customer/account/logout"]',
 
     // My Orders, and the order page it links to. The grid and the order's own

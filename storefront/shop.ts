@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { type Address, type Person, shopperAddress } from '../data';
 import { luma } from './luma';
 import { awaitFormKey, fillAddressFields, selectRequiredOptions } from './support';
@@ -27,6 +27,11 @@ export function shop(page: Page) {
         /** The body element, whose class names the page Magento rendered. */
         body,
         pageTitle: page.locator(luma.pageTitle),
+        /** The session messages a page shows after a form posts. */
+        messages: {
+            success: page.locator(luma.successMessage),
+            error: page.locator(luma.errorMessage),
+        },
 
         /** What any storefront page carries, whichever page it is. */
         layout: {
@@ -126,7 +131,34 @@ export function shop(page: Page) {
             subtotal: page.locator(luma.cartSubtotal),
             shipping: page.locator(luma.cartShipping),
             grandTotal: page.locator(luma.cartGrandTotal),
+            /** The discount row, which only renders while a coupon applies. */
+            discount: page.locator(luma.cartDiscount),
+            couponInput: page.locator(luma.couponInput),
             proceedToCheckoutButton: page.locator(luma.proceedToCheckout),
+
+            /**
+             * Opens Apply Discount Code, types a code and applies it.
+             *
+             * The form is a collapsible that arrives closed on every load of
+             * the cart, and a click before mage/collapsible has bound the
+             * title does nothing -- the input then never shows. So this waits
+             * for the widget to stamp aria-expanded on the title first, and
+             * clicks only if it says closed. The apply button is type=button
+             * and submits through the discountCode widget, behind a form key.
+             */
+            async applyCoupon(code: string): Promise<void> {
+                const toggle = page.locator(luma.couponToggle);
+                await expect(toggle, 'the discount form should initialise').toHaveAttribute(
+                    'aria-expanded',
+                    /true|false/,
+                );
+                if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+                    await toggle.click();
+                }
+                await page.locator(luma.couponInput).fill(code);
+                await awaitFormKey(page);
+                await page.locator(luma.couponApply).click();
+            },
 
             async open(): Promise<void> {
                 await page.goto('/checkout/cart/');
@@ -145,6 +177,18 @@ export function shop(page: Page) {
             /** The payment step's recap of where the order ships. */
             shipTo: page.locator(luma.checkoutShipTo),
             flatRate: page.locator(luma.shippingMethod),
+            /** The price the shipping step quotes beside Flat Rate. */
+            flatRatePrice: page
+                .locator(luma.shippingMethodRow)
+                .filter({ has: page.locator(luma.shippingMethod) })
+                .locator('.price')
+                .first(),
+            /** The sidebar's totals, on the payment step. */
+            summary: {
+                discount: page.locator(luma.summaryDiscount),
+                shipping: page.locator(luma.summaryShipping),
+                grandTotal: page.locator(luma.summaryGrandTotal),
+            },
             paymentSection: page.locator(luma.paymentSection),
             checkMoneyOrder: page.locator(luma.checkMoneyOrder),
 

@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures';
-import { adminGrid, adminSelectors, adminUrl } from './support';
+import { productGridPage } from './catalog';
+import { adminGrid, adminPage, adminSelectors, adminUrl } from './support';
 
 /**
  * The one admin spec that does not navigate by URL, and the hedge against the
@@ -29,37 +30,29 @@ import { adminGrid, adminSelectors, adminUrl } from './support';
  */
 
 const catalogMenu = {
-    // The li class comes from the menu id: module-catalog/etc/adminhtml/menu.xml
-    // declares Magento_Catalog::catalog_products, and Block\Menu turns the part
-    // after the :: into item-catalog-products. The anchor itself is rendered by
-    // Block\AnchorRenderer as <a href="{$menuItem->getUrl()}">, server-side,
-    // for the whole tree -- so the href is readable without opening anything.
-    productsItem: `${adminSelectors.menu} li.item-catalog-products > a`,
     productsRoute: /\/catalog\/product\//,
     // Encryptor::getHash, so sha256 hex. Matched only to report which mode the
     // store was in, never to require one.
     secretKey: /\/key\/[0-9a-f]{16,}\//,
-    grid: {
-        bodyClass: /catalog-product-index/,
-        component: 'product_listing',
-    },
 };
 
 test.describe('Admin menu navigation', () => {
     test('@admin reaches the product grid through the links the admin renders', async ({ page }, testInfo) => {
+        const { body, menuProducts, pageTitle } = adminPage(page);
+
         await test.step('the dashboard renders the admin menu', async () => {
             // A bare GET to the admin root is safe under either setting: it is
             // the startup page, so it is also where a rejected request would
             // have been sent.
             await page.goto(adminUrl());
 
-            await expect(page.locator('body')).toHaveClass(adminSelectors.dashboardBodyClass);
+            await expect(body).toHaveClass(adminSelectors.dashboardBodyClass);
         });
 
         let href = '';
 
         await test.step('the menu carries a link to the product grid', async () => {
-            const link = page.locator(catalogMenu.productsItem);
+            const link = menuProducts;
 
             // Exactly one: the menu is rendered once, and a duplicate would
             // mean every locator in every admin spec is ambiguous.
@@ -102,13 +95,13 @@ test.describe('Admin menu navigation', () => {
             // The body class, not the URL: a rejected secret key answers 200
             // on the dashboard, and that is precisely the failure this spec
             // exists to be able to see.
-            await expect(page.locator('body')).toHaveClass(catalogMenu.grid.bodyClass);
-            await expect(page.locator(adminSelectors.pageTitle)).toContainText('Products');
+            await expect(body).toHaveClass(productGridPage.bodyClass);
+            await expect(pageTitle).toContainText('Products');
 
             // And the page is the grid, not just the right controller: the
             // component has to have rendered for the navigation to be worth
             // anything to a merchant.
-            await adminGrid(page, catalogMenu.grid.component).ready();
+            await adminGrid(page, productGridPage.component).ready();
         });
     });
 });

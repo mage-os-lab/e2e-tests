@@ -1,5 +1,5 @@
 import { expect, test as setup } from '../fixtures';
-import { admin, adminSelectors, adminStateFile, signIn } from './support';
+import { admin, adminPage, adminSelectors, adminStateFile, signIn } from './support';
 
 /**
  * Signs in once and saves the session for every spec in the admin project.
@@ -10,6 +10,8 @@ import { admin, adminSelectors, adminStateFile, signIn } from './support';
  * gate is read by someone deciding whether to ship: they should not look alike.
  */
 setup('an admin session can be established and saved', async ({ page }) => {
+    const { body, menu } = adminPage(page);
+
     await setup.step('the sign-in form accepts the credentials the install made', async () => {
         await signIn(page, admin.user, admin.password);
     });
@@ -18,8 +20,8 @@ setup('an admin session can be established and saved', async ({ page }) => {
         // By page identity rather than URL: Magento serves the dashboard at
         // whichever admin path was requested, so the URL is not a reliable
         // statement about which page rendered.
-        await expect(page.locator('body')).toHaveClass(adminSelectors.dashboardBodyClass);
-        await expect(page.locator(adminSelectors.menu)).toBeVisible();
+        await expect(body).toHaveClass(adminSelectors.dashboardBodyClass);
+        await expect(menu).toBeVisible();
     });
 
     await page.context().storageState({ path: adminStateFile });

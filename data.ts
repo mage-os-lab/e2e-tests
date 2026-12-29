@@ -88,5 +88,53 @@ export const shopperAddress = {
     countryId: process.env.E2E_COUNTRY_ID ?? 'US',
 };
 
+/**
+ * A simple product for the admin to create. The sku and url key are unique to
+ * the attempt: the first attempt may well have saved its product before
+ * failing, and "The value of attribute SKU must be unique" on the retry would
+ * bury the failure that mattered.
+ */
+export function newProduct() {
+    const stamp = uniqueStamp();
+
+    return {
+        name: `Mage-OS E2E Product ${stamp}`,
+        sku: `mageos-e2e-${stamp}`,
+        price: '42.00',
+        quantity: '100',
+        urlKey: `mageos-e2e-product-${stamp}`,
+    };
+}
+
+/**
+ * A category for the admin to create. Unique per attempt so a retry cannot
+ * collide with the url key its own first attempt saved, and report "the url
+ * key already exists" instead of whatever actually went wrong.
+ */
+export function newCategory() {
+    const stamp = uniqueStamp();
+
+    return {
+        name: `Mage-OS E2E Category ${stamp}`,
+        urlKey: `mageos-e2e-category-${stamp}`,
+    };
+}
+
+/** A customer the admin creates, which the storefront then has to know about. */
+export function newAdminCustomer() {
+    const stamp = uniqueStamp();
+
+    return {
+        firstName: 'Mage-OS',
+        lastName: `E2E ${stamp}`,
+        email: `mageos-e2e-${stamp}@example.test`,
+    };
+}
+
+/** A coupon code nobody has issued yet: a retry must not find the first attempt's. */
+export function newCouponCode(): string {
+    return `MAGEOS-E2E-${uniqueStamp()}`;
+}
+
 export type Person = { firstName: string; lastName: string; email: string };
 export type Address = typeof shopperAddress;

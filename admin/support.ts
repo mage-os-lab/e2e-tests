@@ -55,8 +55,27 @@ export const adminSelectors = {
     submit: 'button.action-login',
     errorMessage: '.message-error',
     menu: '.admin__menu',
+    // The Catalog > Products menu item's link. The li class comes from the
+    // menu id: module-catalog/etc/adminhtml/menu.xml declares
+    // Magento_Catalog::catalog_products, and Block\Menu turns the part after
+    // the :: into item-catalog-products. The anchor itself is rendered by
+    // Block\AnchorRenderer as <a href="{$menuItem->getUrl()}">, server-side,
+    // for the whole tree -- so the href is readable without opening anything.
+    menuProducts: '.admin__menu li.item-catalog-products > a',
     pageTitle: '.page-title',
 };
+
+/** What every admin page carries, and the sign-in page's own parts. */
+export function adminPage(page: Page) {
+    return {
+        body: page.locator('body'),
+        pageTitle: page.locator(adminSelectors.pageTitle),
+        menu: page.locator(adminSelectors.menu),
+        menuProducts: page.locator(adminSelectors.menuProducts),
+        loginForm: page.locator(adminSelectors.loginForm),
+        errorMessage: page.locator(adminSelectors.errorMessage),
+    };
+}
 
 /**
  * Every admin listing -- products, customers, orders, CMS pages -- is the same
